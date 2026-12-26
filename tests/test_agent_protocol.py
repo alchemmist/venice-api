@@ -176,6 +176,18 @@ const staleHost={stateNode:node,return:old}; old.child=staleHost;
 old.return=root; old.alternate=fresh; fresh.alternate=old;
 node['__reactFiber$fixture']=staleHost;
 if(extract(node)!==raw) throw Error('stale alternate was read');
+const large=el(msg(raw)), host=large['__reactFiber$fixture'];
+const current=host.return.return;
+const unrelated={sibling:current.child};
+current.child=unrelated;
+let tail=unrelated;
+for(let i=0;i<50001;i++) {tail.child={}; tail=tail.child;}
+if(extract(large)!==raw) throw Error('unrelated subtree exhausted the committed search budget');
+const previous=msg('stale'); previous.return=current; previous.alternate=host.return;
+large['__reactFiber$fixture']={return:previous,alternate:host,stateNode:large};
+if(extract(large)!==raw) throw Error('stale hint hid the committed message');
+unrelated.sibling=null;
+if(extract(large)!==null) throw Error('hint accepted without a committed path');
 const orphan=el(msg(raw)); orphan.isConnected=false;
 if(extract(orphan)!==null) throw Error('detached accepted');
 const unreachable=el(msg(raw)); unreachable['__reactFiber$fixture'].return.return.child=null;

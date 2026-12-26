@@ -160,18 +160,27 @@ AGENT_SOURCE_EXTRACTOR = r"""el => {
     const keys = Object.keys(el).filter(k => k.startsWith('__reactFiber$'));
     if (keys.length !== 1 || !el.isConnected) return invalid;
     let root = el[keys[0]], depth = 0;
-    while (root && root.return && depth++ < 2048) root = root.return;
+    const path = new Set();
+    while (root && root.return && depth++ < 2048) {
+        path.add(root);
+        if (root.alternate) path.add(root.alternate);
+        root = root.return;
+    }
     if (!root || root.tag !== 3 || !root.stateNode?.current) return invalid;
     const stack = [{fiber: root.stateNode.current, parent: null}];
+    const deferred = [];
     const seen = new Set();
     let target = null;
-    while (stack.length && seen.size < 50000) {
-        const frame = stack.pop(), fiber = frame.fiber;
+    while ((stack.length || deferred.length) && seen.size < 50000) {
+        const frame = stack.pop() || deferred.pop(), fiber = frame.fiber;
         if (!fiber || seen.has(fiber)) continue;
         seen.add(fiber);
         if (fiber.stateNode === el) { target = frame; break; }
         if (fiber.sibling) stack.push({fiber: fiber.sibling, parent: frame.parent});
-        if (fiber.child) stack.push({fiber: fiber.child, parent: frame});
+        if (fiber.child) {
+            const pending = !frame.parent || path.has(fiber) ? stack : deferred;
+            pending.push({fiber: fiber.child, parent: frame});
+        }
     }
     if (!target) return invalid;
     for (let i = 0; target && i < 48; i++, target = target.parent) {
